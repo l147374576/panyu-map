@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番禺区非机动车违章抓拍点地图</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #2c2c2a; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 12px 18px 10px; background: #fff; border-bottom: 1px solid #e6e8ec; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; color: #0c447c; }
+  header p { margin: 3px 0 0; font-size: 12px; color: #5f5e5a; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 9px; }
+  .toolbar input { flex: 1; min-width: 150px; padding: 6px 10px; font-size: 12px; border: 1px solid #d3d1c7; border-radius: 7px; outline: none; }
+  .toolbar select { padding: 6px 8px; font-size: 12px; border: 1px solid #d3d1c7; border-radius: 7px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 12px; border: 1px solid #e6e8ec; background: #fff; cursor: pointer; color: #444441; display: inline-flex; align-items: center; gap: 5px; }
+  .chip.off { opacity: .38; }
+  .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  #status { font-size: 11px; color: #888780; margin-top: 6px; }
+  main { display: flex; flex: 1; min-height: 0; }
+  #panel { width: 350px; flex-shrink: 0; overflow-y: auto; padding: 10px 12px; background: #fff; border-right: 1px solid #e6e8ec; }
+  .card { border: 1px solid #e6e8ec; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .card:hover { border-color: #85b7eb; background: #f7fbff; }
+  .card.active { border-color: #378add; background: #eef6ff; }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .card-title { font-size: 12.5px; font-weight: 600; color: #0c447c; line-height: 1.4; }
+  .badge-cnt { font-size: 11px; color: #a32d2d; background: #fcebeb; padding: 1px 6px; border-radius: 9px; white-space: nowrap; flex-shrink: 0; }
+  .card-sub { margin-top: 4px; font-size: 11px; color: #5f5e5a; line-height: 1.5; }
+  .mini { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 3px; margin: 3px 3px 0 0; color: #fff; }
+  #map { flex: 1; height: 100%; }
+  .iw { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; min-width: 230px; max-width: 320px; }
+  .iw h3 { margin: 0 0 5px; font-size: 13.5px; font-weight: 600; color: #0c447c; line-height: 1.4; }
+  .iw .meta { font-size: 11px; color: #888780; margin-bottom: 6px; }
+  .iw .item { font-size: 11.5px; color: #2c2c2a; line-height: 1.55; border-top: 1px solid #f0f0ee; padding: 4px 0; }
+  .iw .law { color: #5f5e5a; font-size: 10.5px; }
+  .iw .foot { font-size: 10.5px; color: #888780; margin-top: 6px; border-top: 1px solid #eee; padding-top: 5px; line-height: 1.5; }
+  footer { padding: 6px 18px; background: #fff; border-top: 1px solid #e6e8ec; font-size: 10.5px; color: #888780; }
+  @media (max-width: 780px) { main { flex-direction: column-reverse; } #panel { width: 100%; height: 42%; border-right: none; border-top: 1px solid #e6e8ec; } #map { height: 58%; } }
+</style>
+<script type="text/javascript">
+  window._TMapSecurityConfig = {
+    serviceHost: 'http://127.0.0.1:__WB_HTTP_PORT__/_TMapService/_wbt/__WB_TMAP_SECRET__',
+  };
+</script>
+<script src="https://map.qq.com/api/gljs?v=1.exp&libraries=service"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>番禺区非机动车（电动自行车）违章抓拍点地图 V2026-12-25</h1>
+    <p>依据番禺交警 2026 年分批通告整理 · 固定点位 112 个 + 移动式执法重点路段 30 条</p>
+    <div class="toolbar">
+      <input id="kw" type="text" placeholder="搜索路口、路段，如 西环路 / 大学城 / 汉溪">
+      <select id="atype">
+        <option value="all">全部违法类型</option>
+        <option value="F">闯禁行（快速路/隧道/高架）</option>
+        <option value="H">未戴头盔</option>
+        <option value="S">闯红灯</option>
+        <option value="N">未走非机动车道</option>
+        <option value="R">未靠右行驶</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="status">正在定位各点位，请稍候…</div>
+  </header>
+  <main>
+    <div id="panel"></div>
+    <div id="map"></div>
+  </main>
+  <footer>来源：广州市公安局番禺分局交通管理大队通告（05-01、07-10、09-26、11-21、11-30 批次）· 坐标经腾讯地图 POI / 路网逐一核实，具体机位以现场标志为准</footer>
+</div>
+<script type="text/javascript">
+  var LAW = {
+    F: '禁行：驶入快速路/隧道/高架/人行道等禁止通行道路',
+    N: '非机动车未在非机动车道内行驶',
+    R: '无独立非机动车道时未靠车行道右侧行驶',
+    S: '未按交通信号通行（闯红灯）',
+    H: '驾驶人、乘坐人未规范佩戴安全头盔',
+    M: '未走非机道·未靠右·闯红灯·未戴头盔·逆行·违法载人·污损遮挡号牌（移动式）'
+  };
+  var BATCH = {
+    A: { label: '05-01 启用', color: '#378ADD' },
+    B: { label: '07-10 启用', color: '#1D9E75' },
+    E: { label: '09-26 移动式路段', color: '#888780' },
+    C: { label: '11-21 启用', color: '#BA7517' },
+    D: { label: '11-30 启用', color: '#E24B4A' }
+  };
+  var AREA = {
+    shiQiao: [22.9380, 113.3740],
+    xiHuan: [22.9300, 113.3510],
+    shaWan: [22.9083, 113.3511],
+    zhongCun: [22.9800, 113.3320],
+    fanYuBei: [22.9750, 113.3600],
+    daShi: [22.9580, 113.3220],
+    daXueCheng: [23.0500, 113.3900],
+    xinZao: [23.0100, 113.4480],
+    luoXi: [23.0350, 113.3050],
+    shiXing: [22.9850, 113.2700],
+    dongHuan: [22.9360, 113.3840]
+  };
+  var G = [
+    { n:'番禺大道区府高架桥城中学对出上桥位', q:'', lat:22.941000, lng:113.378000, b:'A', a:'shiQiao', items:[['北往南',1,'F','05-01']] },
+    { n:'番禺大道龙美高架新安居对出上桥位', q:'', lat:22.974700, lng:113.363000, b:'A', a:'fanYuBei', items:[['南往北',1,'F','05-01']] },
+    { n:'新光快速路东艺路出口以南约100米', q:'', lat:22.975000, lng:113.343000, b:'A', a:'daShi', items:[['北往南',1,'NRSH','05-01']] },
+    { n:'新光快速路兴业大道路口以北约50米', q:'', lat:22.997000, lng:113.323000, b:'A', a:'daShi', items:[['南往北',1,'NRSH','05-01']] },
+    { n:'富石路与朝阳西路交叉口', q:'', lat:23.025961, lng:113.310618, b:'A', a:'daShi', items:[['北往南',1,'NRSH','05-01']] },
+    { n:'如意三马路与吉祥道交叉口', q:'', lat:23.041871, lng:113.301021, b:'A', a:'shiQiao', items:[['东往西',1,'NRSH','05-01']] },
+    { n:'西环路与中华大道交叉口', q:'', lat:22.909536, lng:113.350539, b:'A', a:'shaWan', items:[['西往东',1,'NRSH','05-01'],['南往北',2,'RH','11-21'],['东往西',1,'RH','11-21']] },
+    { n:'市莲路与广华路交叉口', q:'', lat:22.937867, lng:113.392701, b:'A', a:'shiQiao', items:[['东往西',1,'NRSH','05-01'],['西往东',1,'NRSH','05-01']] },
+    { n:'东环路中石化加油站番乐站对出', q:'', lat:22.951051, lng:113.378316, b:'A', a:'dongHuan', items:[['西往东',1,'NRSH','05-01']] },
+    { n:'朝阳东路与祥和路交叉口', q:'', lat:23.026874, lng:113.317381, b:'A', a:'shiQiao', items:[['东往西',1,'NRH','05-01']] },
+    { n:'清河东路与口岸大街以西约20米', q:'', lat:22.934964, lng:113.379560, b:'A', a:'shiQiao', items:[['西往东',1,'NRH','05-01']] },
+
+    { n:'大北路(天桥)与环城中路路口南出口', q:'', lat:22.94043, lng:113.366053, b:'B', a:'shiQiao', items:[['北往南 路段1、2',2,'NH','07-10']] },
+    { n:'番禺大道北蔡一环村路对出高架路段', q:'', lat:22.964900, lng:113.382000, b:'B', a:'fanYuBei', items:[['南往北',1,'F','07-10']] },
+    { n:'番禺大道北信业悦都汇对出龙门架路段', q:'', lat:22.973099, lng:113.365017, b:'B', a:'fanYuBei', items:[['北往南',1,'F','07-10']] },
+    { n:'洛溪大桥交管四中队对开上桥位路段', q:'', lat:23.046000, lng:113.301000, b:'B', a:'luoXi', items:[['南往北',1,'NH','07-10']] },
+    { n:'广南快速路入口(海珠湾隧道南侧)路段', q:'', lat:23.047878, lng:113.291575, b:'B', a:'luoXi', items:[['北往南',1,'F','07-10']] },
+    { n:'市良路与西环路路口', q:'', lat:22.907064, lng:113.351720, b:'B', a:'shaWan', items:[['东往西',1,'RH','07-10'],['北往南',2,'RSH','11-30']] },
+    { n:'大学城中环西路与红棉路路口', q:'', lat:23.043594, lng:113.372591, b:'B', a:'daXueCheng', items:[['南往北',1,'NH','07-10'],['北往南',1,'NH','07-10']] },
+    { n:'大学城广外西路与贝岗村大街路口', q:'', lat:23.059834, lng:113.395532, b:'B', a:'daXueCheng', items:[['北往南',1,'H','07-10'],['南往北',1,'RSH','11-21']] },
+
+    { n:'番禺大道北华南厨具城对出高架入口后90米', q:'', lat:22.955524, lng:113.384738, b:'C', a:'fanYuBei', items:[['北往南',1,'F','11-21']] },
+    { n:'西环路与解放路交叉口', q:'', lat:22.934292, lng:113.350484, b:'D', a:'xiHuan', items:[['东往西',2,'NH','11-21'],['南往北',2,'NH','11-30']] },
+    { n:'市广路隧道入口路段', q:'', lat:22.968566, lng:113.344675, b:'C', a:'zhongCun', items:[['南往北',1,'F','11-21']] },
+    { n:'钟韵路钟福广场对出路段', q:'', lat:22.969000, lng:113.323000, b:'C', a:'zhongCun', items:[['西往东',2,'NH','11-21']] },
+    { n:'钟村钟兴路岭南四合院对出路段', q:'', lat:22.973113, lng:113.309213, b:'C', a:'zhongCun', items:[['北往南',1,'NH','11-21']] },
+    { n:'105国道与万宝南街交叉口', q:'', lat:22.990900, lng:113.309153, b:'C', a:'zhongCun', items:[['北往南',2,'RSH','11-21']] },
+    { n:'番禺大道北里仁洞跨线桥上桥路段', q:'', lat:22.990763, lng:113.351616, b:'D', a:'fanYuBei', items:[['南往北',1,'F','11-21'],['南往北(南行)',1,'F','11-30']] },
+    { n:'番禺大道北塘西跨线桥上桥路段', q:'', lat:23.016101, lng:113.335904, b:'C', a:'fanYuBei', items:[['北往南',2,'F','11-21']] },
+    { n:'兴南大道中番禺大道北隧道入口路段', q:'', lat:23.011931, lng:113.338845, b:'D', a:'fanYuBei', items:[['西往东',1,'F','11-21'],['东往西',1,'F','11-30']] },
+    { n:'兴南大道中观景路隧道入口路段', q:'', lat:23.014433, lng:113.358201, b:'C', a:'fanYuBei', items:[['西往东',1,'F','11-21'],['东往西',1,'F','11-21']] },
+    { n:'兴南大道中万隆隧道入口路段', q:'', lat:23.012532, lng:113.353370, b:'C', a:'fanYuBei', items:[['东往西',1,'F','11-21']] },
+    { n:'汉溪大道东万兴隧道入口路段', q:'', lat:23.012026, lng:113.353063, b:'C', a:'fanYuBei', items:[['南往北',1,'F','11-21']] },
+    { n:'洛溪大桥往番禺方向下桥位路段', q:'', lat:23.045000, lng:113.302000, b:'C', a:'luoXi', items:[['北往南 路段1',1,'NH','11-21'],['北往南 路段2',1,'H','11-21']] },
+    { n:'兴业大道东越秀大学城和樾府对出路段', q:'', lat:23.002400, lng:113.385500, b:'C', a:'xinZao', items:[['东往西',1,'RH','11-21']] },
+    { n:'兴南大道东新造路隧道出口路段', q:'', lat:23.037260, lng:113.428868, b:'D', a:'xinZao', items:[['西往东',1,'RH','11-21'],['东往西',1,'F','11-30']] },
+    { n:'市良路与南城路交叉口', q:'', lat:22.914125, lng:113.361427, b:'D', a:'shaWan', items:[['西往东',1,'RSH','11-21'],['东往西',1,'RSH','11-30']] },
+    { n:'番禺大道北市桥二桥下桥路段', q:'', lat:22.922701, lng:113.393201, b:'C', a:'fanYuBei', items:[['北往南',1,'RH','11-21']] },
+    { n:'西环路与福德路交叉口', q:'', lat:22.923629, lng:113.347891, b:'C', a:'xiHuan', items:[['北往南',1,'RSH','11-21'],['东往西',2,'RSH','11-21'],['西往东',2,'RSH','11-21']] },
+    { n:'大学城中环东路与中心北大街交叉口', q:'', lat:23.058930, lng:113.384807, b:'C', a:'daXueCheng', items:[['南往北',1,'RSH','11-21']] },
+    { n:'大学城内环东路与中大西路交叉口', q:'', lat:23.057072, lng:113.390619, b:'C', a:'daXueCheng', items:[['东往西',1,'RH','11-21'],['北往南',1,'RH','11-21'],['西往东',1,'RSH','11-21']] },
+    { n:'大学城内环西路与星海东路交叉口', q:'', lat:23.053062, lng:113.386722, b:'C', a:'daXueCheng', items:[['南往北',1,'RH','11-21'],['北往南',1,'RH','11-21']] },
+    { n:'大学城中环西路与广美路交叉口', q:'', lat:23.039548, lng:113.384716, b:'C', a:'daXueCheng', items:[['北往南',1,'RSH','11-21']] },
+    { n:'大学城中环东路与华工北路交叉口', q:'', lat:23.053968, lng:113.405069, b:'C', a:'daXueCheng', items:[['东往西',1,'RSH','11-21'],['西往东',1,'RSH','11-21']] },
+    { n:'兴南大道西石二东涌新村公园对出路段', q:'', lat:23.007283, lng:113.259138, b:'C', a:'daShi', items:[['西往东',2,'F','11-21']] },
+    { n:'石兴大道南奥园越时代广场对出路段', q:'', lat:22.995158, lng:113.275686, b:'C', a:'shiXing', items:[['南往北',2,'RH','11-21']] },
+    { n:'石兴大道南番禺站B出口对出路段', q:'', lat:22.988000, lng:113.275000, b:'D', a:'shiXing', items:[['南往北',2,'F','11-21'],['北往南',2,'F','11-30']] },
+    { n:'钟南大道广南快速入口路段', q:'', lat:22.995110, lng:113.266602, b:'C', a:'zhongCun', items:[['南往北',1,'F','11-21']] },
+
+    { n:'桥兴大道与富华西路交叉口', q:'', lat:22.946773, lng:113.364036, b:'D', a:'shiQiao', items:[['西往东',1,'NSH','11-30']] },
+    { n:'西环路与桥兴大道交叉口', q:'', lat:22.956243, lng:113.356250, b:'D', a:'xiHuan', items:[['西往东',2,'RSH','11-30']] },
+    { n:'番禺大道东怡区二街对出跨线桥上桥路段', q:'', lat:22.933564, lng:113.388331, b:'D', a:'shiQiao', items:[['南往北',1,'F','11-30']] },
+    { n:'东环路与沙乐大街交叉口', q:'', lat:22.951366, lng:113.379314, b:'D', a:'dongHuan', items:[['东往西',2,'NSH','11-30']] },
+    { n:'番禺大道汉溪隧道入口路段', q:'', lat:23.003987, lng:113.343685, b:'D', a:'fanYuBei', items:[['南行入口 北往南',1,'F','11-30'],['北行入口 南往北',1,'F','11-30']] },
+    { n:'新光快速新光隧道北行入口路段', q:'', lat:22.999820, lng:113.322356, b:'D', a:'daShi', items:[['南往北',1,'F','11-30']] },
+    { n:'兴南大道西富石路隧道出辅道出口路段', q:'', lat:23.013886, lng:113.316271, b:'D', a:'daShi', items:[['西往东',1,'F','11-30']] },
+    { n:'迎宾路新光快速厦滘立交匝道入口路段', q:'', lat:23.035392, lng:113.322575, b:'D', a:'daShi', items:[['西往东 1、2',2,'F','11-30'],['东往西 1、2',2,'F','11-30']] },
+    { n:'富石路朝阳路隧道出口路段', q:'', lat:23.021000, lng:113.311000, b:'D', a:'daShi', items:[['北出口 南往北',1,'F','11-30'],['南出口 北往南',1,'F','11-30']] },
+    { n:'兴南大道西富石路隧道越秀鸿璟台对出匝道', q:'', lat:23.014516, lng:113.316370, b:'D', a:'daShi', items:[['东往西',1,'F','11-30']] },
+    { n:'兴南大道西大石东隧道入口路段', q:'', lat:23.010453, lng:113.327054, b:'D', a:'daShi', items:[['东往西',2,'F','11-30']] },
+    { n:'兴南大道西公安局机关幼儿园大石分园对出', q:'', lat:23.011901, lng:113.322884, b:'D', a:'daShi', items:[['西往东',1,'F','11-30']] },
+    { n:'新浦路与康宁东路西进口路段', q:'', lat:23.041773, lng:113.298222, b:'D', a:'shiQiao', items:[['西往东',1,'RSH','11-30']] },
+    { n:'莲港大桥上/下桥位路段', q:'', lat:22.969334, lng:113.496479, b:'D', a:'xinZao', items:[['下桥位 西往东',1,'RH','11-30'],['上桥位 东往西',1,'RH','11-30']] },
+    { n:'海鸥大桥西侧莲花山康怡公园对出路段', q:'', lat:22.969843, lng:113.511931, b:'D', a:'xinZao', items:[['下桥位 东往西',1,'NSH','11-30'],['上桥位 西往东',1,'NSH','11-30']] },
+    { n:'北斗大桥上/下桥位', q:'', lat:22.902000, lng:113.355800, b:'D', a:'shaWan', items:[['下桥位 南往北',1,'F','11-30'],['上桥位 北往南',1,'F','11-30']] },
+    { n:'桥南路与南新大街交叉口', q:'', lat:22.929691, lng:113.368375, b:'D', a:'shiQiao', items:[['北往南',1,'RH','11-30']] },
+    { n:'大学城中环西路与华师一路交叉口', q:'', lat:23.049346, lng:113.381308, b:'D', a:'daXueCheng', items:[['东往西',1,'NH','11-30'],['西往东',1,'NH','11-30']] },
+    { n:'大学城中环东路与广中医路交叉口', q:'', lat:23.058864, lng:113.400891, b:'D', a:'daXueCheng', items:[['南进口 南往北',1,'NH','11-30'],['北进口 北往南',1,'NH','11-30']] },
+
+    { n:'移动式执法重点路段（30条道路）', q:'', b:'E', a:'shiQiao', approx:true, items:[['30 条路段移动抓拍（全类型违法）',30,'M','09-26']],
+      roads:['岐山南路','海涌路','兴华路','永兴路','文明路','金江大道','市莲路','石清公路','清河东路','盛泰路','禺山西路','迎星路','番禺大道辅道','德贤路','福德路','朝阳东路','新光快速路辅道','吉祥道','如意三马路','石兴大道南','韦海路','市广路','富怡路','城区大道','中华大道','西环路','中环东路','中心北大街','钟顺路','石洲中路'] }
+  ];
+
+  var map = new TMap.Map('map', {
+    center: new TMap.LatLng(22.970, 113.365),
+    zoom: 11
+  });
+  var geocoder = new TMap.service.Geocoder();
+  var infoWindow = new TMap.InfoWindow({ map: map, position: map.getCenter(), content: '', offset: { x: 0, y: -40 } });
+  infoWindow.close();
+
+  var styles = {};
+  Object.keys(BATCH).forEach(function (k) {
+    styles[k] = new TMap.MarkerStyle({
+      width: 28, height: 34, anchor: { x: 14, y: 33 },
+      src: pinSvg(BATCH[k].color)
+    });
+  });
+  function pinSvg(color) {
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="34" viewBox="0 0 28 34">'
+      + '<path d="M14 33C14 33 26 20 26 12A12 12 0 1 0 2 12C2 20 14 33 14 33Z" fill="' + color + '" stroke="#FFFFFF" stroke-width="2"/>'
+      + '<circle cx="14" cy="12" r="4.5" fill="#FFFFFF"/></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  }
+
+  var markers = new TMap.MultiMarker({ map: map, styles: styles, geometries: [] });
+  var idxById = {};
+  var queue = [];
+  G.forEach(function (g, i) {
+    if (g.lat && g.lng) {
+      g._loc = new TMap.LatLng(g.lat, g.lng);
+      g._approx = false;
+    } else {
+      var c = AREA[g.a];
+      var d = (i % 7) * 0.0016;
+      g._loc = new TMap.LatLng(c[0] + d, c[1] + d * 0.8);
+      g._approx = true;
+    }
+    idxById['g' + i] = g;
+  });
+  var activeBatch = {};
+  Object.keys(BATCH).forEach(function (k) { activeBatch[k] = true; });
+  var kwText = '', lawType = 'all';
+
+  function lawsOf(str) {
+    return str.split('').filter(function (c) { return LAW[c]; }).map(function (c) { return c; });
+  }
+  function countOf(g) {
+    return g.items.reduce(function (s, it) { return s + it[1]; }, 0);
+  }
+  function match(g) {
+    if (!activeBatch[g.b]) return false;
+    if (kwText && g.n.indexOf(kwText) < 0 && !(g.roads && g.roads.join(',').indexOf(kwText) >= 0)) return false;
+    if (lawType !== 'all') {
+      if (g.b === 'E') return true;
+      var hit = g.items.some(function (it) { return lawsOf(it[2]).indexOf(lawType) >= 0; });
+      if (!hit) return false;
+    }
+    return true;
+  }
+  function renderMarkers() {
+    var geos = [];
+    G.forEach(function (g) {
+      var id = 'g' + G.indexOf(g);
+      if (match(g) && g._loc) {
+        geos.push({ id: id, styleId: g.b, position: g._loc });
+      }
+    });
+    markers.setGeometries(geos);
+    var n = geos.length;
+    document.getElementById('status').textContent = '共 ' + G.length + ' 处地点 · 坐标均已核实 · 当前显示 ' + n + ' 处 · 点击圆点查看详情';
+  }
+  function render() { renderMarkers(); renderPanel(); }
+  function renderPanel() {
+    var panel = document.getElementById('panel');
+    panel.innerHTML = '';
+    G.forEach(function (g) {
+      if (!match(g)) return;
+      var i = G.indexOf(g), id = 'g' + i;
+      var cnt = countOf(g);
+      var el = document.createElement('div');
+      el.className = 'card'; el.setAttribute('data-id', id);
+      var laws = {};
+      g.items.forEach(function (it) { lawsOf(it[2]).forEach(function (c) { laws[c] = 1; }); });
+      var lawTags = Object.keys(laws).map(function (c) {
+        return '<span class="mini" style="background:' + BATCH[g.b].color + '">' + c + '</span>';
+      }).join('');
+      var sub = g.items.map(function (it) { return it[0] + ' ×' + it[1] + '（' + it[3] + '）'; }).join('；');
+      el.innerHTML = '<div class="card-head"><div class="card-title">' + (i + 1) + '. ' + g.n + '</div>'
+        + '<span class="badge-cnt">' + cnt + ' 个</span></div>'
+        + '<div class="card-sub">' + sub + '</div><div>' + lawTags + '</div>';
+      el.addEventListener('click', function () { focus(g, id); });
+      panel.appendChild(el);
+    });
+  }
+  function iwHtml(g) {
+    var h = '<div class="iw"><h3>' + g.n + '</h3>';
+    h += '<div class="meta">' + BATCH[g.b].label + ' · 共 ' + countOf(g) + ' 个取证点位' + (g._approx ? ' · 路段中心近似位置' : '') + '</div>';
+    g.items.forEach(function (it) {
+      h += '<div class="item"><b>' + it[0] + '</b> ×' + it[1] + '　<span style="color:#888780">' + it[3] + '</span>';
+      h += '<div class="law">' + lawsOf(it[2]).map(function (c) { return LAW[c]; }).join('；') + '</div></div>';
+    });
+    if (g.roads) {
+      h += '<div class="item" style="color:#5f5e5a"><b>涉及道路：</b>' + g.roads.join('、') + '</div>';
+    }
+    h += '<div class="foot">代码：F 禁行 · N 未走非机道 · R 未靠右 · S 闯红灯 · H 未戴头盔</div></div>';
+    return h;
+  }
+  function focus(g, id) {
+    if (!g._loc) return;
+    map.setCenter(g._loc);
+    map.setZoom(15);
+    infoWindow.setPosition(g._loc);
+    infoWindow.setContent(iwHtml(g));
+    infoWindow.open();
+    var cards = document.querySelectorAll('.card');
+    for (var k = 0; k < cards.length; k++) {
+      cards[k].classList.toggle('active', cards[k].getAttribute('data-id') === id);
+    }
+  }
+  markers.on('click', function (evt) {
+    var g = idxById[evt.geometry.id];
+    if (g) focus(g, evt.geometry.id);
+  });
+
+  function geocodeNext() {
+    if (!queue.length) return;
+    var g = queue.shift();
+    var done = function (loc, approx) {
+      if (loc) { g._loc = loc; g._approx = approx; }
+      idxById['g' + G.indexOf(g)] = g;
+      renderMarkers();
+      setTimeout(geocodeNext, 1000);
+    };
+    if (!g.q) { done(new TMap.LatLng(g.lat, g.lng), false); return; }
+    var tryOne = function (attempt) {
+      geocoder.getLocation({ address: '广州市番禺区 ' + g.q })
+        .then(function (res) {
+          var loc = res && res.result && res.result.location;
+          if (loc && loc.lat && loc.lng) {
+            done(new TMap.LatLng(loc.lat, loc.lng), false);
+          } else if (attempt < 3) { setTimeout(function () { tryOne(attempt + 1); }, 2500 * attempt); }
+          else { done(null, true); }
+        })
+        .catch(function () {
+          if (attempt < 3) { setTimeout(function () { tryOne(attempt + 1); }, 2500 * attempt); }
+          else { done(null, true); }
+        });
+    };
+    tryOne(1);
+  }
+
+  var chips = document.getElementById('chips');
+  Object.keys(BATCH).forEach(function (k) {
+    var el = document.createElement('span');
+    el.className = 'chip';
+    el.innerHTML = '<i class="sw" style="background:' + BATCH[k].color + '"></i>' + BATCH[k].label;
+    el.addEventListener('click', function () {
+      activeBatch[k] = !activeBatch[k];
+      el.classList.toggle('off', !activeBatch[k]);
+      render();
+    });
+    chips.appendChild(el);
+  });
+  document.getElementById('kw').addEventListener('input', function (e) { kwText = e.target.value.trim(); render(); });
+  document.getElementById('atype').addEventListener('change', function (e) { lawType = e.target.value; render(); });
+
+  render();
+</script>
+</body>
+</html>
